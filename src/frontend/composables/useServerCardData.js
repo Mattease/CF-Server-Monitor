@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { formatBytes, getFlagRegionCode, isServerOnline } from '../utils/api'
+import { formatBytes, getFlagRegionCode, isServerOnline, trafficUnitBytes } from '../utils/api'
 import { getPublicAssetUrl } from '../utils/config'
 import { currentLang, useTranslation } from '../utils/i18n'
 import { LATENCY_WINDOW, PING } from '../utils/constants'
@@ -75,7 +75,7 @@ export const getTrafficUsageBytes = (server) => {
 export const calcTrafficUsagePercent = (server) => {
   const limit = parseFloat(server.traffic_limit) || 0
   if (limit <= 0) return 0
-  const limitBytes = limit * 1024 * 1024 * 1024
+  const limitBytes = limit * trafficUnitBytes(server.traffic_unit)
   const usedBytes = getTrafficUsageBytes(server)
   return (usedBytes / limitBytes) * 100
 }
@@ -134,7 +134,7 @@ export function useServerCardData(props) {
   const trafficLimitSummary = computed(() => {
     const limitGb = Number.parseFloat(props.server.traffic_limit) || 0
     if (limitGb <= 0) return null
-    const limitBytes = limitGb * 1024 * 1024 * 1024
+    const limitBytes = limitGb * trafficUnitBytes(props.server.traffic_unit)
     const usedBytes = getTrafficUsageBytes(props.server)
     return {
       usedBytes,
@@ -151,7 +151,7 @@ export function useServerCardData(props) {
   })
   const trafficLimitText = computed(() => {
     if (trafficLimitSummary.value){
-      return `${formatBytes(trafficLimitSummary.value.usedBytes)} / ${formatBytes(trafficLimitSummary.value.limitBytes)}`
+      return `${formatBytes(trafficLimitSummary.value.usedBytes, props.server.traffic_unit)} / ${formatBytes(trafficLimitSummary.value.limitBytes, props.server.traffic_unit)}`
     }else{
       return `↓ ${totalRxMonthly.value} ↑ ${totalTxMonthly.value}`
     }
@@ -171,10 +171,10 @@ export function useServerCardData(props) {
   const tcpConn = computed(() => formatCount(props.server.tcp_conn))
   const udpConn = computed(() => formatCount(props.server.udp_conn))
   const connPair = computed(() => `${tcpConn.value} / ${udpConn.value}`)
-  const totalRx = computed(() => formatBytes(props.server.net_rx))
-  const totalTx = computed(() => formatBytes(props.server.net_tx))
-  const totalRxMonthly = computed(() => formatBytes(props.server.net_rx_monthly))
-  const totalTxMonthly = computed(() => formatBytes(props.server.net_tx_monthly))
+  const totalRx = computed(() => formatBytes(props.server.net_rx, props.server.traffic_unit))
+  const totalTx = computed(() => formatBytes(props.server.net_tx, props.server.traffic_unit))
+  const totalRxMonthly = computed(() => formatBytes(props.server.net_rx_monthly, props.server.traffic_unit))
+  const totalTxMonthly = computed(() => formatBytes(props.server.net_tx_monthly, props.server.traffic_unit))
   const priceText = computed(() => formatBillingPrice(props.server, currentLang.value))
 
   const formatDateOnly = (value) => {
@@ -543,6 +543,7 @@ export function useServerCardData(props) {
     threeNetDetails,
     hasThreeNetDetails,
     getPublicAssetUrl,
-    formatBytes
+    formatBytes,
+    trafficUnitBytes
   }
 }

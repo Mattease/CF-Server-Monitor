@@ -142,8 +142,8 @@
               <span
                 class="spec-text"
                 :class="{ 'spec-copied': isSpecCopied(server, 'traffic_limit') }"
-                @click.stop="emitCopySpec(server, 'traffic_limit', server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '')"
-              >{{ server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : '-' }}</span>
+                @click.stop="emitCopySpec(server, 'traffic_limit', server.traffic_limit ? formatBytes(server.traffic_limit * trafficUnitBytes(server.traffic_unit), server.traffic_unit) : '')"
+              >{{ server.traffic_limit ? formatBytes(server.traffic_limit * trafficUnitBytes(server.traffic_unit), server.traffic_unit) : '-' }}</span>
             </td>
             <td>
               <span
@@ -173,7 +173,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { getFlagRegionCode, formatBytes } from '../../../utils/api'
+import { getFlagRegionCode, formatBytes, trafficUnitBytes } from '../../../utils/api'
 import { getPublicAssetUrl } from '../../../utils/config'
 import { currentLang } from '../../../utils/i18n'
 import { detectBillingCycle, detectCurrencySymbol, getBillingCycleOption, getLocalizedOptionField, isEnabledFlag, isFreePrice, normalizeCurrency, normalizePrice } from '../../../utils/server.js'

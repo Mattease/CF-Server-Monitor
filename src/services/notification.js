@@ -18,11 +18,11 @@ import {
   debug
 } from '../utils/settings.js';
 import {
-  GB,
   getTrafficUsageBytes,
   normalizePct,
   normalizePctOrNull,
-  normalizeTrafficLimitGb
+  normalizeTrafficLimitGb,
+  trafficUnitBytes
 } from '../utils/traffic.js';
 import { detectBillingCycle, isEnabledFlag, normalizeBillingCycle, parseExpireAt, renewExpireDateTimeIfNeeded, resolveExpireAt } from '../utils/serverBilling.js';
 import {
@@ -678,7 +678,8 @@ export async function evaluateTrafficAlert(env, server, metrics, hooks = {}) {
       metrics.net_tx_monthly,
       server.traffic_calc_type
     ));
-    const limitBytes = limit * GB;
+    const unitBytes = trafficUnitBytes(server.traffic_unit);
+    const limitBytes = limit * unitBytes;
     const percent = (used / limitBytes) * 100;
 
     const oldStr = server[TRAFFIC_ALERT_STATE_KEY] == null ? '' : String(server[TRAFFIC_ALERT_STATE_KEY]);
@@ -704,7 +705,7 @@ export async function evaluateTrafficAlert(env, server, metrics, hooks = {}) {
     const serverName = server.name || server.id;
     const messages = getNotificationMessages(settings);
     const usage = messages.trafficUsed({
-      usedGb: (used / GB).toFixed(1),
+      usedGb: (used / unitBytes).toFixed(1),
       limitGb: limit,
       percent: percent.toFixed(1),
       threshold: effectivePct

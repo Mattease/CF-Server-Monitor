@@ -96,7 +96,7 @@
         <div class="stat-content">
           <span class="net-down">▼ {{ totalRxMonthly }}</span>
           <span class="net-up">▲ {{ totalTxMonthly }}</span>
-          <span v-if="sysConfig.show_tf && server.traffic_limit" class="stat-limit">/ 📦 {{ formatBytes(server.traffic_limit * 1024 * 1024 * 1024) }}</span>
+          <span v-if="sysConfig.show_tf && server.traffic_limit" class="stat-limit">/ 📦 {{ formatBytes(server.traffic_limit * trafficUnitBytes(server.traffic_unit), server.traffic_unit) }}</span>
           <span v-if="resetCountdownText" class="stat-limit">· {{ resetCountdownText }}</span>
         </div>
       </div>
@@ -173,6 +173,7 @@ const {
   threeNetDetails,
   hasThreeNetDetails,
   getPublicAssetUrl,
-  formatBytes
+  formatBytes,
+  trafficUnitBytes
 } = useServerCardData(props)
 </script>

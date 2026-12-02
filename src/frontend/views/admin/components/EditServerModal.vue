@@ -70,7 +70,7 @@
 
       <div class="form-row mobile-two-row">
         <div class="form-group flex-1">
-          <label class="form-label">{{ trans.trafficLimit }} (GB)</label>
+          <label class="form-label">{{ trans.trafficLimit }} ({{ editForm.traffic_unit === 'gb' ? 'GB' : 'GiB' }})</label>
           <input type="number" name="edit_traffic_limit" autocomplete="off" v-model="editForm.traffic_limit" class="form-input" placeholder="e.g. 1000" min="0" step="1">
         </div>
         <div class="form-group flex-1">
@@ -80,6 +80,13 @@
             <option value="ul">{{ trans.trafficCalcUl }}</option>
             <option value="dl">{{ trans.trafficCalcDl }}</option>
             <option value="max">{{ trans.trafficCalcMax }}</option>
+          </select>
+        </div>
+        <div class="form-group flex-1">
+          <label class="form-label">{{ trans.trafficUnit }}</label>
+          <select v-model="editForm.traffic_unit" class="form-select">
+            <option value="gib">{{ trans.trafficUnitGib }}</option>
+            <option value="gb">{{ trans.trafficUnitGb }}</option>
           </select>
         </div>
         <div class="form-group flex-1">

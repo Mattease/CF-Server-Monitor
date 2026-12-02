@@ -269,15 +269,19 @@ export const getFlagRegionCode = (region) => {
   return code.toLowerCase()
 }
 
-export const formatBytes = (bytes) => {
+export const formatBytes = (bytes, unit) => {
   bytes = parseFloat(bytes) || 0
   if (bytes === 0) return '0 B'
-  const k = 1024
+  // unit='gb' 时按十进制(1000)换算，与按 GB 计费的商家口径一致；其余按 1024。
+  const k = unit === 'gb' ? 1000 : 1024
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   const safeIndex = Math.max(0, Math.min(i, sizes.length - 1))
   return parseFloat((bytes / Math.pow(k, safeIndex)).toFixed(1)) + ' ' + sizes[safeIndex]
 }
+
+// 逐台流量单位 → 每单位字节数（限额换算用）
+export const trafficUnitBytes = (unit) => (unit === 'gb' ? 1000 * 1000 * 1000 : 1024 * 1024 * 1024)
 
 export const isServerOnline = (server, now = Date.now()) => {
   const lastUpdated = normalizeTimestamp(server?.report_timestamp ?? server?.last_updated)

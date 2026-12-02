@@ -82,7 +82,7 @@
         </div>
         <div class="sysinfo-item">
           <span class="sysinfo-label">🌐 {{ trans.totalTraffic }}</span>
-          <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx) }} / ↑ {{ formatBytes(server.net_tx) }}</span>
+          <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx, server.traffic_unit) }} / ↑ {{ formatBytes(server.net_tx, server.traffic_unit) }}</span>
         </div>
         <div class="sysinfo-item">
           <span class="sysinfo-label">⚡ {{ trans.realtimeSpeed }}</span>
@@ -90,14 +90,14 @@
         </div>
         <div class="sysinfo-item" v-if="server.net_rx_monthly">
           <span class="sysinfo-label">📊 {{ trans.monthlyTraffic }}</span>
-          <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx_monthly) }} / ↑ {{ formatBytes(server.net_tx_monthly) }}</span>
+          <span class="sysinfo-value sysinfo-small">↓ {{ formatBytes(server.net_rx_monthly, server.traffic_unit) }} / ↑ {{ formatBytes(server.net_tx_monthly, server.traffic_unit) }}</span>
         </div>
         <div class="sysinfo-item" v-if="server.net_rx_monthly">
           <span class="sysinfo-label">📦 {{ trans.monthlyTrafficLimit }}</span>
           <span class="sysinfo-value sysinfo-small">
-            {{ formatBytes(trafficUsageBytes) }}
+            {{ formatBytes(trafficUsageBytes, server.traffic_unit) }}
             /
-            {{ server.traffic_limit ? formatBytes(server.traffic_limit * 1024 * 1024 * 1024) : 'Unlimited' }}
+            {{ server.traffic_limit ? formatBytes(server.traffic_limit * trafficUnitBytes(server.traffic_unit), server.traffic_unit) : 'Unlimited' }}
           </span>
         </div>
         <div class="sysinfo-item">
@@ -402,7 +402,7 @@ import TerminalHeader from '../components/TerminalHeader.vue'
 import Footer from '../components/Footer.vue'
 import OsIcon from '../components/OsIcon.vue'
 import LiveConnectionTimeoutModal from '../components/LiveConnectionTimeoutModal.vue'
-import { fetchServerDetail, fetchAllHistory, fetchConfig, formatBytes, createLiveSocket, getFlagRegionCode, isServerOnline, normalizeLiveSocketTimeoutMinutes } from '../utils/api.js'
+import { fetchServerDetail, fetchAllHistory, fetchConfig, formatBytes, trafficUnitBytes, createLiveSocket, getFlagRegionCode, isServerOnline, normalizeLiveSocketTimeoutMinutes } from '../utils/api.js'
 import { isAdminLoggedIn } from '../utils/http'
 import { getTrafficUsageBytes } from '../composables/useServerCardData'
 import { parseExpireAt, resolveExpireAt } from '../utils/server.js'

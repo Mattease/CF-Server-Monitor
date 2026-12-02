@@ -87,6 +87,7 @@ export async function initDatabase(db) {
           expire_at TEXT DEFAULT '',
           traffic_limit TEXT DEFAULT '',
           traffic_calc_type TEXT DEFAULT 'total',
+          traffic_unit TEXT DEFAULT 'gib',
           traffic_alert_percent INTEGER DEFAULT NULL,
           traffic_alert_state TEXT,
           "interface" TEXT DEFAULT '',

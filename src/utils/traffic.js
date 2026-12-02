@@ -7,6 +7,18 @@
  */
 
 export const GB = 1024 * 1024 * 1024;
+export const GB_DECIMAL = 1000 * 1000 * 1000;
+
+// 规范化逐台流量计量单位：'gb' = 十进制 GB(1000³，与按 GB 计费的商家口径一致)；
+// 其余（含未设置）一律 'gib' = 二进制 GiB(1024³，历史默认行为不变)。
+export function normalizeTrafficUnit(value) {
+  return String(value ?? '').trim().toLowerCase() === 'gb' ? 'gb' : 'gib';
+}
+
+// 单位 → 每单位字节数（限额换算与展示口径共用）
+export function trafficUnitBytes(unit) {
+  return normalizeTrafficUnit(unit) === 'gb' ? GB_DECIMAL : GB;
+}
 
 // 规范化 traffic_limit（单位 GB）：有限正数否则 0
 export function normalizeTrafficLimitGb(value) {
