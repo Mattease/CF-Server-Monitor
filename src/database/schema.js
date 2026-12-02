@@ -557,6 +557,51 @@ export async function getDashboardLatencyHistory(db, servers, options = {}) {
     }
   };
 
+  // 稀疏采样按 id 区间取点，id 编码的是秒级时间戳：当某行 id 编码的时间与它的
+  // timestamp 列错位（时钟校正、补报等）时，整桶有数据却取不到点，首页会出现
+  // 假空格。这里对取空的桶按 timestamp 列兜底重查：桶里按时间戳确实有行才补，
+  // 真没数据的桶保持空。补点取桶内最后一条，与稀疏采样的 DESC 口径一致。
+  // 兜底失败只降级为不补，绝不能让整个窗口查询失败。
+  const fillMissingBuckets = async (item, rows) => {
+    const missing = [];
+    for (let index = 0; index < points; index++) {
+      if (!parseDashboardLatencySample(rows?.[index])) missing.push(index);
+    }
+    if (missing.length === 0) return rows;
+    try {
+      const { startId, endId } = getHistoryIdRange(item.fillContext.partitionId);
+      const selectFrom = tableName =>
+        `SELECT timestamp, ${columns} FROM ${tableName} WHERE id >= ? AND id <= ? AND timestamp >= ? AND timestamp < ? ORDER BY timestamp ASC`;
+      const binds = [startId, endId, queryStart, queryEnd];
+      const current = await db.prepare(selectFrom('metrics_history')).bind(...binds).all();
+      let pool = Array.isArray(current?.results) ? current.results : [];
+      if (item.fillContext.oldTableExists) {
+        const old = await db.prepare(selectFrom('metrics_history_old')).bind(...binds).all();
+        if (Array.isArray(old?.results) && old.results.length > 0) {
+          pool = pool.concat(old.results).sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+        }
+      }
+      if (pool.length === 0) return rows;
+      const filled = Array.isArray(rows) ? rows.slice() : [];
+      for (const index of missing) {
+        const bucketStart = queryStart + index * intervalMs;
+        const bucketEnd = index === points - 1 ? queryEnd : bucketStart + intervalMs;
+        let candidate = null;
+        for (const row of pool) {
+          const ts = Number(row?.timestamp);
+          if (Number.isFinite(ts) && ts >= bucketStart && ts < bucketEnd) candidate = row;
+        }
+        if (candidate) {
+          filled[index] = { bucket_start: bucketStart, sample_json: JSON.stringify(candidate) };
+        }
+      }
+      return filled;
+    } catch (e) {
+      debug('[DashboardLatency] timestamp fallback fill failed:', item.serverId, e?.message || e);
+      return rows;
+    }
+  };
+
   for (const server of serversToFetch) {
     const serverId = String(server?.id || '').trim();
     if (!serverId) continue;
@@ -582,7 +627,11 @@ export async function getDashboardLatencyHistory(db, servers, options = {}) {
         tableBoundary,
         sampleOrder: 'DESC'
       });
-      items.push({ serverId, sparseQuery });
+      items.push({
+        serverId,
+        sparseQuery,
+        fillContext: { partitionId: historyInfo.partitionId, oldTableExists }
+      });
     } catch (e) {
       debug('[DashboardLatency] query failed:', serverId, e?.message || e);
       applyEmpty(serverId);
@@ -604,7 +653,7 @@ export async function getDashboardLatencyHistory(db, servers, options = {}) {
       await Promise.all(chunk.map(async item => {
         try {
           const rawResult = await db.prepare(item.sparseQuery.sql).bind(...item.sparseQuery.bindValues).all();
-          applyWindow(item.serverId, rawResult.results);
+          applyWindow(item.serverId, await fillMissingBuckets(item, rawResult.results));
         } catch (e) {
           debug('[DashboardLatency] query failed:', item.serverId, e?.message || e);
           applyEmpty(item.serverId);
@@ -622,7 +671,7 @@ export async function getDashboardLatencyHistory(db, servers, options = {}) {
           applyEmpty(serverId);
           continue;
         }
-        applyWindow(serverId, rows);
+        applyWindow(serverId, await fillMissingBuckets(chunk[index], rows));
       } catch (e) {
         debug('[DashboardLatency] apply batch result failed:', serverId, e?.message || e);
         applyEmpty(serverId);

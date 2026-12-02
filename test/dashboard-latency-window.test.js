@@ -376,3 +376,59 @@ test('dashboard latency history falls back to per-server queries when batch retu
     await miniflare.dispose();
   }
 });
+
+test('dashboard latency window fills buckets the id-range sampling missed, by timestamp', async () => {
+  const miniflare = createMiniflare();
+
+  try {
+    const db = await miniflare.getD1Database('DB');
+    await createHistoryTable(db);
+
+    const partitionId = 4;
+    const now = Date.UTC(2026, 6, 29, 6, 0, 0);
+    const queryStart = now - DASHBOARD_LATENCY_WINDOW_HOURS * 60 * 60 * 1000;
+    const queryEnd = Math.floor(now / 1000) * 1000 + 1000;
+    const intervalMs = Math.max(10_000, Math.ceil((queryEnd - queryStart) / DASHBOARD_LATENCY_WINDOW_POINTS));
+    const slotTimestamp = index => queryStart + index * intervalMs + 1000;
+
+    // 第 7 桶的行 id 编码时间比 timestamp 列晚 10 个桶（时钟校正/补报造成的错位）：
+    // 按 id 区间的稀疏采样取不到它，但按 timestamp 它确实落在第 7 桶里，必须被兜底补回。
+    const skewedTimestamp = slotTimestamp(7);
+    const skewedId = buildHistoryId(partitionId, slotTimestamp(17));
+    const skewedRow = `(${skewedId}, ${skewedTimestamp}, 77, 78, 79, 80, 7, 8, 9, 0)`;
+
+    await db.prepare(`
+      INSERT INTO metrics_history (
+        id, timestamp,
+        ping_ct, ping_cu, ping_cm, ping_bd,
+        loss_ct, loss_cu, loss_cm, loss_bd
+      )
+      VALUES
+        ${latencyRow(partitionId, slotTimestamp(0), 20)},
+        ${skewedRow},
+        ${latencyRow(partitionId, slotTimestamp(19), 90)}
+    `).run();
+
+    const history = await getDashboardLatencyHistory(db, [{
+      id: 'server-skewed',
+      history_partition_id: partitionId,
+      timestamp: queryStart
+    }], {
+      now,
+      cache: false
+    });
+
+    const window = history.get('server-skewed');
+    assert.equal(window.ping.length, DASHBOARD_LATENCY_WINDOW_POINTS);
+    // 兜底补回：第 7 桶拿到错位行的真实值，时间戳仍对齐桶起点
+    assert.equal(window.ping[7].ct, 77);
+    assert.equal(window.ping[7].ts, queryStart + 7 * intervalMs);
+    assert.equal(window.loss[7].ct, 7);
+    // 真没数据的桶保持空，不能被兜底涂满
+    assert.equal(window.ping[3].ct, undefined);
+    assert.equal(window.ping[0].ct, 20);
+    assert.equal(window.ping[19].ct, 90);
+  } finally {
+    await miniflare.dispose();
+  }
+});
